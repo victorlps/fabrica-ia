@@ -9,10 +9,9 @@
       ]
     },
     "git": {
-      "command": "npx",
+      "command": "/home/vlps/.local/bin/uvx",
       "args": [
-        "-y",
-        "@modelcontextprotocol/server-git",
+        "mcp-server-git",
         "--repository",
         "/home/vlps/fabrica-4.0"
       ]
