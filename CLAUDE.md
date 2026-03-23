@@ -32,7 +32,7 @@ Toda tarefa segue: **Pedido → Entendimento → Validação → Execução**
 | Recurso | Endereço |
 |---|---|
 | Vaio SSH | `vlps@100.97.151.92` (Tailscale — estável) |
-| Vaio SSH (local) | `vlps@192.168.0.64` (pode mudar) |
+| Vaio SSH (local) | `vlps@100.97.151.92` (pode mudar) |
 | n8n UI | `http://100.97.151.92:5678` |
 | PostgreSQL (host) | `100.97.151.92:5432` |
 | PostgreSQL (Docker internal) | `fabrica-postgres:5432` |
