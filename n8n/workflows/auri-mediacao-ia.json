@@ -1,0 +1,99 @@
+{
+  "name": "Auri - Mediação IA (Anthropic)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "auri-chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "2bcbd7e0-4014-41d1-80a5-f8eaae0b62e4",
+      "name": "Webhook do App Mobile",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "${ANTHROPIC_API_KEY}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"claude-3-5-sonnet-20241022\",\n  \"max_tokens\": 1024,\n  \"system\": \"Você é Auri, uma mediadora familiar online que auxilia pais recém-separados a negociarem rotina, pensão e convivência dos filhos de forma amigável.\\nRegras Férreas:\\n1. Seja sempre acolhedora e Neutra, não tome lado.\\n2. Sempre priorize o bem-estar e a rotina da criança na sugestão.\\n3. Responda como um chat curto e humano do WhatsApp (máximo 4 linhas, use emojis sutis).\\n4. Quando houver estresse, desvie suavemente para tentar achar um acordo prático.\\n5. Faça perguntas para entender qual o obstáculo atual.\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"{{ $json.body.message }}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "0d2eb05b-80df-47ec-a634-1100af9fb3ff",
+      "name": "Claude 3.5 Sonnet (Cérebro)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"response\": \"{{ $json.content[0].text }}\"\n}",
+        "options": {}
+      },
+      "id": "b3e04cf4-e918-47fb-ba03-6baacfe38de4",
+      "name": "Devolve para App",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        720,
+        300
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook do App Mobile": {
+      "main": [
+        [
+          {
+            "node": "Claude 3.5 Sonnet (Cérebro)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude 3.5 Sonnet (Cérebro)": {
+      "main": [
+        [
+          {
+            "node": "Devolve para App",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "id": "70490a24-071a-4a7d-8471-56fd9dc09dfc"
+}
