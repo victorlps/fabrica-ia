@@ -1,0 +1,5 @@
+.env
+*.key
+*.pem
+*.crt
+n8n/workflows/*.json
