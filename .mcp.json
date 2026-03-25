@@ -23,6 +23,12 @@
         "@modelcontextprotocol/server-postgres",
         "postgresql://fabrica:5dgikJCAwDAbAmIUjst7fNziWbouuxHJ@100.97.151.92:5432/fabrica"
       ]
+    },
+    "terminal": {
+      "command": "npx",
+      "args": [
+        "mcp-server-commands"
+      ]
     }
   }
 }
