@@ -17,6 +17,7 @@ Toda tarefa segue: **Pedido → Entendimento → Validação → Execução**
 - Rodar testes e scripts de diagnóstico
 - `docker logs`, `docker ps`, `docker inspect`
 - Consultas SELECT no banco
+- Executar comandos via MCP-Terminal (diagnóstico, scripts de build)
 
 **Parar e pedir aprovação:**
 - Parar, reiniciar ou remover containers (`docker stop/rm/restart`)
@@ -29,13 +30,25 @@ Toda tarefa segue: **Pedido → Entendimento → Validação → Execução**
 
 ## 3. Infraestrutura
 
-| Recurso | Endereço |
-|---|---|
-| Vaio SSH | `vlps@100.97.151.92` (Tailscale — estável) |
-| Vaio SSH (local) | `vlps@100.97.151.92` (pode mudar) |
-| n8n UI | `http://100.97.151.92:5678` |
-| PostgreSQL (host) | `100.97.151.92:5432` |
-| PostgreSQL (Docker internal) | `fabrica-postgres:5432` |
+> **Importante:** Claude Code roda **diretamente no Vaio**. Nunca usar SSH para executar comandos locais.
+
+### Serviços ativos
+
+| Serviço | Endereço | Container |
+|---|---|---|
+| n8n UI | `http://100.97.151.92:5678` | `fabrica-n8n` |
+| PostgreSQL (host) | `localhost:5432` | `fabrica-postgres` |
+| PostgreSQL (Docker internal) | `fabrica-postgres:5432` | — |
+
+### Serviços planejados (Fase 2+)
+
+| Serviço | Papel | Status |
+|---|---|---|
+| Dify | Orquestração de agentes IA, RAG, independência do Claude Code CLI | A instalar |
+| Langfuse | Observabilidade de chamadas LLM | A instalar |
+
+**LLM strategy:** Anthropic (principal) + OpenAI + Gemini Flash via Dify. Sem modelos locais.
+**BaaS por projeto:** Supabase Cloud (free tier) — não hospedado no Vaio.
 
 Credenciais: ver `.env` — nunca hardcodar valores literais.
 
@@ -46,13 +59,14 @@ Credenciais: ver `.env` — nunca hardcodar valores literais.
 - **Branches**: `feat/`, `fix/`, `chore/` prefix
 - **Commits**: conventional commits (`feat:`, `fix:`, `chore:`, `docs:`)
 - Todo código novo vai para branch; merge requer aprovação do Victor
+- Workflows n8n exportados em `n8n/workflows/` — nunca deixar só no volume Docker
 
 ## 5. Segurança
 
 - `.env` nunca vai para o git (`.gitignore` garante isso)
-- Senhas e chaves: sempre via variáveis de ambiente
-- PostgreSQL bind em `127.0.0.1` — não exposto diretamente à internet
-- n8n exposto via Tailscale (rede privada) — não via internet pública
+- Senhas e chaves: sempre via variáveis de ambiente — nunca hardcodar em workflows
+- PostgreSQL exposto em `0.0.0.0` mas protegido pela rede Tailscale
+- n8n e demais UIs acessíveis via Tailscale (rede privada) — não via internet pública
 - Antes de instalar qualquer pacote: confirmar com Victor
 
 ## 6. MCP Servers Disponíveis
@@ -60,7 +74,8 @@ Credenciais: ver `.env` — nunca hardcodar valores literais.
 Configurados em `.mcp.json`:
 - **filesystem** — acesso ao workspace `/home/vlps/fabrica-4.0/`
 - **git** — operações git no repositório
-- **postgres** — acesso ao banco `fabrica` via `memory.*` schema
+- **postgres** — acesso ao banco `fabrica`
+- **terminal** — execução de comandos shell no Vaio via `mcp-server-commands`
 
 ## 7. Projetos
 
