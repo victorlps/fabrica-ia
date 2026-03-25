@@ -3,3 +3,4 @@
 *.pem
 *.crt
 
+dify/.env
