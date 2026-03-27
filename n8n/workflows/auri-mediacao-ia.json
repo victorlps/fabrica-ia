@@ -12,10 +12,7 @@
       "name": "Webhook do App Mobile",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 1,
-      "position": [
-        200,
-        300
-      ]
+      "position": [200, 300]
     },
     {
       "parameters": {
@@ -24,18 +21,9 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            {
-              "name": "x-api-key",
-              "value": "${ANTHROPIC_API_KEY}"
-            },
-            {
-              "name": "anthropic-version",
-              "value": "2023-06-01"
-            },
-            {
-              "name": "content-type",
-              "value": "application/json"
-            }
+            {"name": "x-api-key", "value": "${ANTHROPIC_API_KEY}"},
+            {"name": "anthropic-version", "value": "2023-06-01"},
+            {"name": "content-type", "value": "application/json"}
           ]
         },
         "sendBody": true,
@@ -47,10 +35,7 @@
       "name": "Claude 3.5 Sonnet (Cérebro)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
-      "position": [
-        460,
-        300
-      ]
+      "position": [460, 300]
     },
     {
       "parameters": {
@@ -62,36 +47,13 @@
       "name": "Devolve para App",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1,
-      "position": [
-        720,
-        300
-      ]
+      "position": [720, 300]
     }
   ],
   "pinData": {},
   "connections": {
-    "Webhook do App Mobile": {
-      "main": [
-        [
-          {
-            "node": "Claude 3.5 Sonnet (Cérebro)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Claude 3.5 Sonnet (Cérebro)": {
-      "main": [
-        [
-          {
-            "node": "Devolve para App",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    }
+    "Webhook do App Mobile": {"main": [[{"node": "Claude 3.5 Sonnet (Cérebro)", "type": "main", "index": 0}]]},
+    "Claude 3.5 Sonnet (Cérebro)": {"main": [[{"node": "Devolve para App", "type": "main", "index": 0}]]}
   },
   "active": false,
   "settings": {},

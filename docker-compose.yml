@@ -47,6 +47,7 @@ services:
       EXECUTIONS_DATA_PRUNE: "true"
       EXECUTIONS_DATA_MAX_AGE: 168
       N8N_LOG_LEVEL: info
+      N8N_SECURE_COOKIE: "false"
       # Webhook URL (use Tailscale IP for stability)
       WEBHOOK_URL: http://100.97.151.92:5678/
     volumes:
@@ -55,8 +56,34 @@ services:
       - "0.0.0.0:5678:5678"
     mem_limit: 1g
 
+  fabrica-ollama:
+    image: ollama/ollama:latest
+    container_name: fabrica-ollama
+    restart: unless-stopped
+    volumes:
+      - fabrica_ollama_data:/root/.ollama
+    ports:
+      - "0.0.0.0:11434:11434"
+    mem_limit: 7g
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+
+  fabrica-litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    container_name: fabrica-litellm
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml
+    env_file:
+      - .env
+    command: --config /app/config.yaml --port 4000
+    restart: unless-stopped
+
 volumes:
   fabrica_pg_data:
     name: fabrica_pg_data
   fabrica_n8n_data:
     name: fabrica_n8n_data
+  fabrica_ollama_data:
+    name: fabrica_ollama_data
