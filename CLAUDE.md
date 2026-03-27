@@ -2,81 +2,91 @@
 
 ## 1. Protocolo de Trabalho
 
-Toda tarefa segue: **Pedido → Entendimento → Validação → Execução**
+**Autonomia total** — Victor opera em bypassPermissions. Executar sem pedir confirmação, salvo ações destrutivas irreversíveis.
 
-1. **Pedido** — Victor descreve o objetivo
-2. **Entendimento** — Claude Code confirma entendimento e lista os passos
-3. **Validação** — Victor aprova (ou corrige) antes de qualquer ação irreversível
-4. **Execução** — Claude Code executa, reporta resultado
+Fluxo padrão: **Pedido → Execução → Reporte**
 
-## 2. Critérios de Autonomia
-
-**Autônomo (sem pedir aprovação):**
-- Criar/editar arquivos em `/home/vlps/fabrica-4.0/`
-- Criar branches git
-- Rodar testes e scripts de diagnóstico
-- `docker logs`, `docker ps`, `docker inspect`
-- Consultas SELECT no banco
-- Executar comandos via MCP-Terminal (diagnóstico, scripts de build)
-
-**Parar e pedir aprovação:**
-- Parar, reiniciar ou remover containers (`docker stop/rm/restart`)
-- Instalar pacotes do sistema (`apt install`, `npm install -g`)
-- `docker compose down` ou destruição de volumes
+**Parar e confirmar apenas para:**
+- `docker compose down -v` (destrói volumes)
 - `git push`, `git merge`, `git rebase`
-- Qualquer operação em `/home/vlps/fabrica/` (infra legada)
+- `DROP TABLE`, `DELETE` sem WHERE
 - Modificar credenciais ou `.env`
-- Deletar dados do banco (DROP, DELETE sem WHERE)
+- Qualquer operação em `/home/vlps/fabrica/` (infra legada)
 
-## 3. Infraestrutura
+## 2. Infraestrutura
 
-> **Importante:** Claude Code roda **diretamente no Vaio**. Nunca usar SSH para executar comandos locais.
+> Claude Code roda no **Pop!OS** e acessa o Vaio via SSH (`ssh vaio`).
+> Nunca assumir que está no Vaio — sempre usar `ssh vaio "cmd"` para comandos remotos.
 
-### Serviços ativos
+### Serviços ativos (Vaio — 100.97.151.92)
 
 | Serviço | Endereço | Container |
 |---|---|---|
-| n8n UI | `http://100.97.151.92:5678` | `fabrica-n8n` |
-| PostgreSQL (host) | `localhost:5432` | `fabrica-postgres` |
-| PostgreSQL (Docker internal) | `fabrica-postgres:5432` | — |
+| Dify (orquestração IA) | `http://100.97.151.92:3000` | `dify-nginx-1` |
+| Langfuse (observabilidade) | `http://100.97.151.92:3001` | `langfuse-web` |
+| LiteLLM (proxy LLM unificado) | `http://100.97.151.92:4000` | `fabrica-litellm` |
+| n8n (automação) | `http://100.97.151.92:5678` | `fabrica-n8n` |
+| PostgreSQL | `100.97.151.92:5432` | `fabrica-postgres` |
 
-### Serviços planejados (Fase 2+)
+### Bancos de dados
 
-| Serviço | Papel | Status |
+| Banco | Uso | User |
 |---|---|---|
-| Dify | Orquestração de agentes IA, RAG, independência do Claude Code CLI | A instalar |
-| Langfuse | Observabilidade de chamadas LLM | A instalar |
+| `fabrica` | n8n, pgvector/memória | `fabrica` |
+| `dify` | Dify (providers, apps, traces) | `fabrica` |
+| `langfuse` | Langfuse (traces, API keys) | `fabrica` |
 
-**LLM strategy:** Anthropic (principal) + OpenAI + Gemini Flash via Dify. Sem modelos locais.
-**BaaS por projeto:** Supabase Cloud (free tier) — não hospedado no Vaio.
+### MCP Bridges (n8n → host)
 
-Credenciais: ver `.env` — nunca hardcodar valores literais.
+```
+Terminal: POST http://100.97.151.92:5678/webhook/f1a2b3c4-1111-1111-1111-000000000001/webhook/mcp-terminal
+          Body: {"command": "ls /workspace"}
+          /workspace = /home/vlps/fabrica-4.0 (montado no container)
+
+Git:      POST http://100.97.151.92:5678/webhook/f2a3b4c5-2222-2222-2222-000000000002/webhook/mcp-git
+          Body: {"repo_path": "/workspace", "git_args": "log --oneline -5"}
+```
+
+## 3. LLM Strategy
+
+**Via LiteLLM (porta 4000) — rota unificada com observabilidade centralizada:**
+- `fabrica-default` → Claude Sonnet 4.6 (principal), fallback automático: Gemini 2.5 Pro → Groq
+- Todas as chamadas rastreadas no Langfuse automaticamente
+
+**Providers diretos no Dify:**
+- Anthropic Claude Sonnet 4.6 (principal)
+- OpenAI GPT-4o
+- Google Gemini 2.5 Flash
+- Groq (free tier, fallback rápido)
+
+**Sem modelos locais** — Ollama removido (consumia 7g/7.6g de RAM).
+**BaaS por projeto:** Supabase Cloud (free tier) — nunca self-hosted no Vaio.
 
 ## 4. Convenções
 
 - **Código**: inglês (variáveis, funções, comentários técnicos)
-- **UI / mensagens para usuário**: português
-- **Branches**: `feat/`, `fix/`, `chore/` prefix
+- **UI / mensagens ao usuário**: português
+- **Branches**: `feat/`, `fix/`, `chore/`
 - **Commits**: conventional commits (`feat:`, `fix:`, `chore:`, `docs:`)
-- Todo código novo vai para branch; merge requer aprovação do Victor
-- Workflows n8n exportados em `n8n/workflows/` — nunca deixar só no volume Docker
+- Workflows n8n **sempre** exportados em `n8n/workflows/` após alteração
+- Credenciais: ver `.env` — nunca hardcodar
 
 ## 5. Segurança
 
-- `.env` nunca vai para o git (`.gitignore` garante isso)
-- Senhas e chaves: sempre via variáveis de ambiente — nunca hardcodar em workflows
+- `.env` não vai para o git (`.gitignore`)
 - PostgreSQL exposto em `0.0.0.0` mas protegido pela rede Tailscale
-- n8n e demais UIs acessíveis via Tailscale (rede privada) — não via internet pública
-- Antes de instalar qualquer pacote: confirmar com Victor
+- Todas as UIs acessíveis apenas via Tailscale (rede privada)
 
-## 6. MCP Servers Disponíveis
+## 6. MCP Servers (Claude Code CLI)
 
 Configurados em `.mcp.json`:
-- **filesystem** — acesso ao workspace `/home/vlps/fabrica-4.0/`
-- **git** — operações git no repositório
-- **postgres** — acesso ao banco `fabrica`
-- **terminal** — execução de comandos shell no Vaio via `mcp-server-commands`
+- **filesystem-vaio** — acesso ao workspace `/home/vlps/fabrica-4.0/` no Vaio
+- **git** — operações git
+- **postgres** — banco `fabrica`
+- **terminal** — comandos shell via `mcp-server-commands`
 
 ## 7. Projetos
 
-Cada projeto novo em `projects/<nome>/` com seu próprio `CLAUDE.md`.
+Cada projeto em `projects/<nome>/` com seu próprio `CLAUDE.md`.
+Documentação estratégica em `fabrica/`.
+Decisões arquiteturais em `docs/decisions.md`.
