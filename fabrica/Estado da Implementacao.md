@@ -220,11 +220,11 @@ Anthropic / Gemini / OpenAI / Groq / OpenRouter
 
 ## Pendências Prioritárias
 
-1. **Montar workspace no container n8n** — para MCP Terminal/Git Bridge operar no host (`/home/vlps/fabrica-4.0`)
-2. **Conectar Dify → n8n** — configurar Dify Tools apontando para os webhooks MCP
+1. ~~**Montar workspace no container n8n**~~ — ✅ `/workspace` montado em `docker-compose.yml`, bridges operam no repo do host
+2. ~~**Conectar Dify → n8n**~~ — ✅ Tool `mcp-bridges` inserido em `tool_api_providers` (OpenAPI spec com Terminal + Git)
 3. **RAG no Dify** — criar base de conhecimento com documentação técnica e padrões da fábrica
 4. **Implementar pipeline n8n** — workflow completo: Intake aprovado → Supabase → código → deploy
-5. **Exportar configs Dify para GitOps** — app config, system prompts, model settings
+5. ~~**Exportar configs Dify para GitOps**~~ — ✅ System prompt em `dify/prompts/`; model settings via DB
 6. **Primeiro projeto real** — passar pelo pipeline completo (Briefing → Deploy)
 
 ---
