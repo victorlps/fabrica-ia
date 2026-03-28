@@ -31,19 +31,36 @@ Pausar apenas para: `docker compose down -v`, `git push/merge/rebase`, `DROP TAB
 - **Supabase Cloud** para backends de produtos (nunca self-hosted no Vaio)
 - Langfuse traces em `default.traces` no ClickHouse (não no DB `langfuse` — sem impacto funcional)
 
-**Modelos disponíveis:**
+**Roteamento semântico (ADR-015) — tags no system prompt:**
 
-| Modelo | Provider | Notas |
+| Tag | Pool | Modelo real |
 |---|---|---|
-| `fabrica-default` | Pool inteligente | uso padrão em todos os apps |
-| `gemini-2.5-flash` | Google ×2 contas | load balanced automaticamente |
-| `gemini-2.5-pro` | Google ×2 contas | load balanced automaticamente |
+| `[TASK:CODE]` | `qwen3-32b` | Groq — bash, git, docker |
+| `[TASK:REASON]` | `gemini-31-pro` | Gemini 3.1 Pro Preview ×2 contas |
+| `[TASK:FAST]` | `gemini-31-lite` | Gemini 3.1 Flash Lite Preview ×2 contas |
+| sem tag | `fabrica-default` | Groq + Gemini 3 Flash Preview (usage-based) |
+
+**20 modelos disponíveis:**
+
+| Modelo | Provider | Tier |
+|---|---|---|
+| `fabrica-default` | Pool: Groq ×2 + Gemini 3 Flash ×2 | padrão |
+| `gemini-31-pro` | Gemini 3.1 Pro Preview ×2 | pool [TASK:REASON] |
+| `gemini-31-lite` | Gemini 3.1 Flash Lite Preview ×2 | pool [TASK:FAST] |
+| `gemini-3.1-pro-preview` | Google ×2 contas | mais capaz |
+| `gemini-3.1-flash-lite-preview` | Google ×2 contas | mais rápido/barato |
+| `gemini-3-pro-preview` | Google ×2 contas | geração anterior pro |
+| `gemini-3-flash-preview` | Google ×2 contas | geração anterior flash |
+| `gemini-2.5-pro` | Google ×2 contas | estável, pro |
+| `gemini-2.5-flash` | Google ×2 contas | estável, flash |
+| `gemini-2.5-flash-lite` | Google ×2 contas | estável, lite |
+| `gemini-2.0-flash` | Google ×2 contas | geração anterior |
+| `gemini-pro-latest` / `gemini-flash-latest` / `gemini-flash-lite-latest` | Google | aliases |
 | `qwen3-32b` | Groq | free tier, rápido |
 | `kimi-k2` | Groq | free tier, rápido |
-| `claude-sonnet-or` | OpenRouter | pago, fallback confiável |
-| `gpt-4o-or` | OpenRouter | pago, fallback confiável |
 | `claude-sonnet` | Anthropic direto | sem créditos no momento |
 | `gpt-4o` | OpenAI direto | verificar se ativo |
+| `claude-sonnet-or` / `gpt-4o-or` | OpenRouter | pago, fallback |
 
 ## 4. MCP Bridges (n8n → host)
 
