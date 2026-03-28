@@ -1,55 +1,75 @@
+# LiteLLM Config — Fábrica 4.0
+# Routing Strategy: usage-based — roteia para o provider com mais quota disponível.
+# fabrica-default = pool de todos os providers free/pagos com prioridade por TPM.
+
+router_settings:
+  routing_strategy: usage-based-routing  # seleciona modelo com maior quota restante
+  num_retries: 2
+
 model_list:
 
-  # Gemini — duas contas com load balance automático
-  - model_name: gemini-2.5-pro
-    litellm_params:
-      model: gemini/gemini-2.5-pro
-      api_key: os.environ/GOOGLE_AI_API_KEY
-
-  - model_name: gemini-2.5-pro
-    litellm_params:
-      model: gemini/gemini-2.5-pro
-      api_key: os.environ/GOOGLE_API_KEY
+  # ─── Gemini (2 contas independentes — quota separada por projeto Google) ───
 
   - model_name: gemini-2.5-flash
     litellm_params:
       model: gemini/gemini-2.5-flash
       api_key: os.environ/GOOGLE_AI_API_KEY
+    tpm: 1000000
+    rpm: 15
 
   - model_name: gemini-2.5-flash
     litellm_params:
       model: gemini/gemini-2.5-flash
       api_key: os.environ/GOOGLE_API_KEY
+    tpm: 1000000
+    rpm: 15
 
-  # Anthropic
+  - model_name: gemini-2.5-pro
+    litellm_params:
+      model: gemini/gemini-2.5-pro
+      api_key: os.environ/GOOGLE_AI_API_KEY
+    tpm: 1000000
+    rpm: 5
+
+  - model_name: gemini-2.5-pro
+    litellm_params:
+      model: gemini/gemini-2.5-pro
+      api_key: os.environ/GOOGLE_API_KEY
+    tpm: 1000000
+    rpm: 5
+
+  # ─── Anthropic (sem créditos no momento — ADR-009b) ───
+
   - model_name: claude-sonnet
     litellm_params:
       model: anthropic/claude-sonnet-4-6
       api_key: os.environ/ANTHROPIC_API_KEY
 
-  - model_name: claude-3-5-sonnet
-    litellm_params:
-      model: anthropic/claude-3-5-sonnet-20241022
-      api_key: os.environ/ANTHROPIC_API_KEY
+  # ─── OpenAI ───
 
-  # OpenAI
   - model_name: gpt-4o
     litellm_params:
       model: openai/gpt-4o
       api_key: os.environ/OPENAI_API_KEY
 
-  # Groq — free tier, alta velocidade
+  # ─── Groq (free tier — alta velocidade, sem custo) ───
+
   - model_name: qwen3-32b
     litellm_params:
       model: groq/qwen/qwen3-32b
       api_key: os.environ/GROQ_API_KEY
+    tpm: 6000
+    rpm: 30
 
   - model_name: kimi-k2
     litellm_params:
       model: groq/moonshotai/kimi-k2-instruct
       api_key: os.environ/GROQ_API_KEY
+    tpm: 6000
+    rpm: 30
 
-  # OpenRouter — fallback gerenciado
+  # ─── OpenRouter (fallback pago gerenciado) ───
+
   - model_name: claude-sonnet-or
     litellm_params:
       model: openrouter/anthropic/claude-sonnet-4-6
@@ -60,23 +80,49 @@ model_list:
       model: openrouter/openai/gpt-4o
       api_key: os.environ/OPENROUTER_API_KEY
 
-  # fabrica-default — rota principal com fallback automático
+  # ─── fabrica-default ────────────────────────────────────────────────────────
+  # Pool de providers. usage-based-routing escolhe o com maior quota disponível.
+  # Ordem de preferência implícita: Gemini (alto TPM) > Groq (baixo TPM).
+  # Se todos esgotarem → fallback para OpenRouter (pago, sem limite prático).
+
+  # Groq primeiro no pool (Gemini tem quota diaria de 20 req/dia no free tier)
   - model_name: fabrica-default
     litellm_params:
-      model: anthropic/claude-sonnet-4-6
-      api_key: os.environ/ANTHROPIC_API_KEY
+      model: groq/qwen/qwen3-32b
+      api_key: os.environ/GROQ_API_KEY
+    tpm: 6000
+    rpm: 30
 
   - model_name: fabrica-default
     litellm_params:
-      model: gemini/gemini-2.5-pro
+      model: groq/moonshotai/kimi-k2-instruct
+      api_key: os.environ/GROQ_API_KEY
+    tpm: 6000
+    rpm: 30
+
+  # Gemini com TPM reduzido para nao dominar o usage-based routing
+  - model_name: fabrica-default
+    litellm_params:
+      model: gemini/gemini-2.5-flash
+      api_key: os.environ/GOOGLE_API_KEY
+    tpm: 6000
+    rpm: 5
+
+  - model_name: fabrica-default
+    litellm_params:
+      model: gemini/gemini-2.5-flash
       api_key: os.environ/GOOGLE_AI_API_KEY
+    tpm: 6000
+    rpm: 5
 
 litellm_settings:
+  callbacks: ["router_plugin.router_plugin"]
   fallbacks:
-    - {fabrica-default:   [gemini-2.5-pro, qwen3-32b, claude-sonnet-or]}
-    - {claude-sonnet:     [gemini-2.5-pro, qwen3-32b, claude-sonnet-or]}
-    - {gemini-2.5-pro:    [claude-sonnet, qwen3-32b]}
-    - {gpt-4o:            [claude-sonnet, qwen3-32b, gpt-4o-or]}
+    - {fabrica-default:   [kimi-k2, qwen3-32b, claude-sonnet-or, gpt-4o-or]}
+    - {gemini-2.5-pro:    [gemini-2.5-flash, kimi-k2]}
+    - {gemini-2.5-flash:  [kimi-k2, claude-sonnet-or]}
+    - {claude-sonnet:     [gemini-2.5-flash, kimi-k2, claude-sonnet-or]}
+    - {gpt-4o:            [gemini-2.5-flash, kimi-k2, gpt-4o-or]}
   num_retries: 2
   request_timeout: 60
   success_callback: [langfuse]

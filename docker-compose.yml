@@ -21,7 +21,8 @@ services:
       start_period: 20s
 
   fabrica-n8n:
-    image: n8nio/n8n:latest
+    build: ./docker/n8n
+    image: fabrica-n8n:local
     container_name: fabrica-n8n
     restart: unless-stopped
     depends_on:
@@ -54,8 +55,10 @@ services:
       NODES_EXCLUDE: "[]"
     volumes:
       - fabrica_n8n_data:/home/node/.n8n
-      # Workspace montado para MCP bridges operarem no host
-      - /home/vlps/fabrica-4.0:/workspace:ro
+      # Workspace com escrita — necessário para Agente de Configuração
+      - /home/vlps/fabrica-4.0:/workspace
+      # Docker socket — Agente pode gerenciar containers
+      - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "0.0.0.0:5678:5678"
     mem_limit: 1g
@@ -67,6 +70,7 @@ services:
       - "4000:4000"
     volumes:
       - ./litellm/config.yaml:/app/config.yaml
+      - ./litellm/router_plugin.py:/app/router_plugin.py
     env_file:
       - .env
     command: --config /app/config.yaml --port 4000

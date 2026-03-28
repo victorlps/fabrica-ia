@@ -12,6 +12,7 @@
 | Dify (orquestração, RAG, interface) | ✅ RAG configurado — 4 docs indexados |
 | n8n (automação determinística) | ⚠️ Parcial — sem pipeline de fabricação |
 | Cloud LLMs (sem locais) | ✅ Conforme — Ollama removido |
+| Roteamento Semântico (modelo certo por tipo de requisição) | ✅ LiteLLM hook + system tags (ADR-015) |
 | LiteLLM (roteador central + observabilidade) | ✅ Usage-based routing ativo (ADR-012) |
 | Langfuse (observabilidade) | ✅ Traces chegando — fix aplicado 2026-03-28 (ADR-013) |
 | Supabase Cloud (BaaS por projeto) | ⚠️ Decisão correta, sem uso real ainda |
