@@ -1,92 +1,137 @@
-# Fábrica 4.0 — Workspace Rules for Claude Code
+# Fábrica 4.0 — Workspace Rules
 
-## 1. Protocolo de Trabalho
+## 1. Protocolo
 
-**Autonomia total** — Victor opera em bypassPermissions. Executar sem pedir confirmação, salvo ações destrutivas irreversíveis.
+**Autonomia total** (bypassPermissions ativo). Fluxo: Pedido → Execução → Reporte.
 
-Fluxo padrão: **Pedido → Execução → Reporte**
+Pausar apenas para: `docker compose down -v`, `git push/merge/rebase`, `DROP TABLE`, `DELETE` sem WHERE, modificar `.env`, ops em `/home/vlps/fabrica/` (infra legada).
 
-**Parar e confirmar apenas para:**
-- `docker compose down -v` (destrói volumes)
-- `git push`, `git merge`, `git rebase`
-- `DROP TABLE`, `DELETE` sem WHERE
-- Modificar credenciais ou `.env`
-- Qualquer operação em `/home/vlps/fabrica/` (infra legada)
+> Claude Code roda no **Pop!OS**. Usar sempre `ssh vaio "cmd"` para comandos no Vaio.
 
-## 2. Infraestrutura
+## 2. Serviços (Vaio — 100.97.151.92)
 
-> Claude Code roda no **Pop!OS** e acessa o Vaio via SSH (`ssh vaio`).
-> Nunca assumir que está no Vaio — sempre usar `ssh vaio "cmd"` para comandos remotos.
-
-### Serviços ativos (Vaio — 100.97.151.92)
-
-| Serviço | Endereço | Container |
+| Serviço | URL | Container |
 |---|---|---|
-| Dify (orquestração IA) | `http://100.97.151.92:3000` | `dify-nginx-1` |
-| Langfuse (observabilidade) | `http://100.97.151.92:3001` | `langfuse-web` |
-| LiteLLM (proxy LLM unificado) | `http://100.97.151.92:4000` | `fabrica-litellm` |
-| n8n (automação) | `http://100.97.151.92:5678` | `fabrica-n8n` |
+| Dify | `http://100.97.151.92:3000` | `dify-nginx-1` |
+| Langfuse | `http://100.97.151.92:3001` | `langfuse-web` |
+| LiteLLM | `http://100.97.151.92:4000` | `fabrica-litellm` |
+| n8n | `http://100.97.151.92:5678` | `fabrica-n8n` |
 | PostgreSQL | `100.97.151.92:5432` | `fabrica-postgres` |
 
-### Bancos de dados
+**3 stacks separadas:** `docker-compose.yml` (fabrica), `dify/docker-compose.yaml`, `langfuse/docker-compose.yml`.
 
-| Banco | Uso | User |
+**Bancos:** `fabrica` (n8n, pgvector), `dify` (apps, providers), `langfuse` (traces). User: `fabrica`.
+
+## 3. LLM Strategy
+
+- **LiteLLM :4000** — proxy unificado, todas chamadas rastreadas no Langfuse
+- **Routing: `usage-based-routing`** — roteia para o provider com maior quota disponível
+- `fabrica-default` = pool: Gemini Flash ×2 contas + Groq (qwen3/kimi) → fallback OpenRouter
+- **Sem modelos locais** — Ollama removido (ver ADR-009)
+- **Supabase Cloud** para backends de produtos (nunca self-hosted no Vaio)
+- Langfuse traces em `default.traces` no ClickHouse (não no DB `langfuse` — sem impacto funcional)
+
+**Modelos disponíveis:**
+
+| Modelo | Provider | Notas |
 |---|---|---|
-| `fabrica` | n8n, pgvector/memória | `fabrica` |
-| `dify` | Dify (providers, apps, traces) | `fabrica` |
-| `langfuse` | Langfuse (traces, API keys) | `fabrica` |
+| `fabrica-default` | Pool inteligente | uso padrão em todos os apps |
+| `gemini-2.5-flash` | Google ×2 contas | load balanced automaticamente |
+| `gemini-2.5-pro` | Google ×2 contas | load balanced automaticamente |
+| `qwen3-32b` | Groq | free tier, rápido |
+| `kimi-k2` | Groq | free tier, rápido |
+| `claude-sonnet-or` | OpenRouter | pago, fallback confiável |
+| `gpt-4o-or` | OpenRouter | pago, fallback confiável |
+| `claude-sonnet` | Anthropic direto | sem créditos no momento |
+| `gpt-4o` | OpenAI direto | verificar se ativo |
 
-### MCP Bridges (n8n → host)
+## 4. MCP Bridges (n8n → host)
 
 ```
 Terminal: POST http://100.97.151.92:5678/webhook/f1a2b3c4-1111-1111-1111-000000000001/webhook/mcp-terminal
           Body: {"command": "ls /workspace"}
-          /workspace = /home/vlps/fabrica-4.0 (montado no container)
 
 Git:      POST http://100.97.151.92:5678/webhook/f2a3b4c5-2222-2222-2222-000000000002/webhook/mcp-git
           Body: {"repo_path": "/workspace", "git_args": "log --oneline -5"}
+
+/workspace = /home/vlps/fabrica-4.0 (montado no container)
 ```
 
-## 3. LLM Strategy
+## 5. Dify — Apps e Tool Providers
 
-**Via LiteLLM (porta 4000) — rota unificada com observabilidade centralizada:**
-- `fabrica-default` → Claude Sonnet 4.6 (principal), fallback automático: Gemini 2.5 Pro → Groq
-- Todas as chamadas rastreadas no Langfuse automaticamente
+| App | ID | API Key | Tipo | Função |
+|---|---|---|---|---|
+| Fábrica — Intake de Projetos | (ver DB) | (console) | agent-chat | Coleta briefing de novos projetos |
+| Fábrica — Agente de Configuração | `053f98f0-2b27-4ba3-b1ba-1ff57c4960b1` | `app-TQ3LbZCqfmSJaHMV1HTZQ7TT` | agent-chat | Terminal bash + Git + Docker + Knowledge Base |
 
-**Providers diretos no Dify:**
-- Anthropic Claude Sonnet 4.6 (principal)
-- OpenAI GPT-4o
-- Google Gemini 2.5 Flash
-- Groq (free tier, fallback rápido)
+**Knowledge Base "Fábrica 4.0"** — ID: `415f7e79-f30f-4428-a634-af7d108ba97a`
+- 4 documentos indexados: CLAUDE.md, docs/decisions.md, docs/runbook.md, Estado da Implementacao.md
+- Modo: `economy` (keyword search BM25) — sem embeddings (Gemini plugin v1beta incompatível)
+- Atualizar docs: reupload via Console API `POST /console/api/datasets/{id}/documents`
 
-**Sem modelos locais** — Ollama removido (consumia 7g/7.6g de RAM).
-**BaaS por projeto:** Supabase Cloud (free tier) — nunca self-hosted no Vaio.
+Tool provider `mcp-bridges` configurado (OpenAPI spec → n8n webhooks acima).
+- UUID no DB: `e8cbb2eb-3802-4b7b-8425-d34770fbd676`
+- **IMPORTANTE:** ao configurar tools em `agent_mode`, usar o UUID da `tool_api_providers.id`, não o nome. Usar o nome causa `invalid input syntax for type uuid` silencioso.
 
-## 4. Convenções
+## 6. Dify — Como Configurar (sem browser)
 
-- **Código**: inglês (variáveis, funções, comentários técnicos)
-- **UI / mensagens ao usuário**: português
-- **Branches**: `feat/`, `fix/`, `chore/`
-- **Commits**: conventional commits (`feat:`, `fix:`, `chore:`, `docs:`)
-- Workflows n8n **sempre** exportados em `n8n/workflows/` após alteração
-- Credenciais: ver `.env` — nunca hardcodar
+**Hierarquia:** Console API → SQL direto → browser (último recurso).
 
-## 5. Segurança
+### Console API (método preferido)
 
-- `.env` não vai para o git (`.gitignore`)
-- PostgreSQL exposto em `0.0.0.0` mas protegido pela rede Tailscale
-- Todas as UIs acessíveis apenas via Tailscale (rede privada)
+```bash
+# Login — senha em Base64 (requisito do Dify v1.13+)
+PASS_B64=$(echo -n "fabrica4.0" | base64)
+curl -s -c /tmp/dify_cookies.txt \
+  -X POST http://100.97.151.92:3000/console/api/login \
+  -H 'Content-Type: application/json' \
+  -d "{\"email\":\"victorlps@gmail.com\",\"password\":\"$PASS_B64\"}" > /dev/null
 
-## 6. MCP Servers (Claude Code CLI)
+CSRF=$(grep 'csrf_token' /tmp/dify_cookies.txt | awk '{print $NF}')
 
-Configurados em `.mcp.json`:
-- **filesystem-vaio** — acesso ao workspace `/home/vlps/fabrica-4.0/` no Vaio
-- **git** — operações git
-- **postgres** — banco `fabrica`
-- **terminal** — comandos shell via `mcp-server-commands`
+# Chamadas subsequentes (header X-CSRF-Token obrigatório, não X-CSRFToken)
+curl -s -b /tmp/dify_cookies.txt -H "X-CSRF-Token: $CSRF" \
+  'http://100.97.151.92:3000/console/api/apps?limit=10'
+```
 
-## 7. Projetos
+| Endpoint | Método | Função |
+|---|---|---|
+| `/console/api/apps` | GET | Listar apps |
+| `/console/api/apps/{id}/model-config` | POST | Atualizar modelo/prompt |
+| `/console/api/workspaces/current/tool-providers` | GET | Listar tool providers |
+| `/console/api/workspaces/current/providers` | GET | Listar LLM providers |
 
-Cada projeto em `projects/<nome>/` com seu próprio `CLAUDE.md`.
-Documentação estratégica em `fabrica/`.
-Decisões arquiteturais em `docs/decisions.md`.
+### SQL direto (fallback)
+
+```bash
+# Sem -it — não funciona via SSH sem TTY
+ssh vaio "docker exec fabrica-postgres psql -U fabrica -d dify -c 'SELECT name FROM tool_api_providers;'"
+```
+
+| Tabela | O que contém |
+|---|---|
+| `providers` | LLM providers e API keys |
+| `tool_api_providers` | Tool providers customizados (mcp-bridges) |
+| `apps` | Apps criados |
+| `app_model_configs` | Modelo e system prompt por app (inclui `dataset_configs`) |
+| `tracing_app_configs` | Configuração Langfuse por app |
+| `datasets` | Knowledge bases criadas |
+| `document_segments` | Chunks indexados das knowledge bases |
+
+## 7. Convenções
+
+- **Código**: inglês | **UI/mensagens**: português
+- **Branches**: `feat/`, `fix/`, `chore/` | **Commits**: conventional commits
+- Workflows n8n exportados em `n8n/workflows/` após alteração
+- Credenciais em `.env` — nunca hardcodar
+
+## 8. MCP Servers (Claude Code CLI)
+
+`.mcp.json` no Vaio: filesystem, git, postgres (`fabrica`), terminal.
+
+## 9. Referências
+
+- Decisões arquiteturais: `docs/decisions.md` (ADR-001 a ADR-014)
+- Runbook operacional: `docs/runbook.md`
+- Estado vs. Fundamentação: `fabrica/Estado da Implementacao.md`
+- Projetos: `projects/<nome>/CLAUDE.md`

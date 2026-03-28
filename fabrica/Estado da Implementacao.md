@@ -1,6 +1,6 @@
 # Estado da Implementação — Fábrica 4.0
 
-> Contraponto entre a visão original (*Fundamentação da Fábrica de Software*) e o que está efetivamente implementado em 2026-03-27.
+> Contraponto entre a visão original (*Fundamentação da Fábrica de Software*) e o que está efetivamente implementado em 2026-03-28.
 
 ---
 
@@ -9,11 +9,11 @@
 | Componente | Status |
 |---|---|
 | Topologia (Vaio / Pop!OS / Tailscale) | ✅ Conforme |
-| Dify (orquestração, RAG, interface) | ⚠️ Parcial — RAG não configurado |
+| Dify (orquestração, RAG, interface) | ✅ RAG configurado — 4 docs indexados |
 | n8n (automação determinística) | ⚠️ Parcial — sem pipeline de fabricação |
 | Cloud LLMs (sem locais) | ✅ Conforme — Ollama removido |
-| LiteLLM (roteador central + observabilidade) | ✅ Adição positiva, não prevista |
-| Langfuse (observabilidade) | ✅ Conforme |
+| LiteLLM (roteador central + observabilidade) | ✅ Usage-based routing ativo (ADR-012) |
+| Langfuse (observabilidade) | ✅ Traces chegando — fix aplicado 2026-03-28 (ADR-013) |
 | Supabase Cloud (BaaS por projeto) | ⚠️ Decisão correta, sem uso real ainda |
 | MCP Servers | ⚠️ Parcial — ponte n8n ativa, falta integração Dify |
 | Processo de Fabricação (pipeline completo) | ❌ Apenas fase Briefing implementada |
@@ -51,7 +51,7 @@
 | Providers configurados: Anthropic + OpenAI + Gemini + Groq | ✅ |
 | App "Fábrica — Intake de Projetos" criado | ✅ |
 | Langfuse tracing configurado no app | ✅ |
-| RAG / base de conhecimento configurada | ❌ Pendente |
+| RAG / base de conhecimento configurada | ✅ 4 docs: CLAUDE.md, ADRs, runbook, Estado da Implementacao |
 | Configs exportadas para GitOps | ❌ Pendente |
 
 ---
@@ -111,10 +111,11 @@ Git:      POST http://100.97.151.92:5678/webhook/f2a3b4c5-2222-2222-2222-0000000
 
 | Capacidade | Status |
 |---|---|
-| Roteamento multi-provider | ✅ Anthropic / Gemini / OpenAI / Groq / OpenRouter |
-| Fallback automático | ✅ `fabrica-default` → Claude → Gemini → Groq |
-| Observabilidade via Langfuse | ✅ `success_callback: ["langfuse"]` configurado |
-| Modelo primário (`fabrica-default`) | ✅ Claude Sonnet 4.6, fallback automático |
+| Roteamento multi-provider | ✅ Gemini ×2 / Groq / OpenRouter / Anthropic / OpenAI |
+| Usage-based routing | ✅ Roteia para provider com maior quota disponível (ADR-012) |
+| Fallback automático | ✅ Gemini+Groq pool → fallback OpenRouter |
+| Observabilidade via Langfuse | ✅ Traces chegando em tempo real (fix ADR-013) |
+| Modelo primário (`fabrica-default`) | ✅ Pool: Gemini Flash ×2 + Groq ×2, fallback OpenRouter |
 
 **Arquitetura com LiteLLM:**
 ```
@@ -139,8 +140,9 @@ Anthropic / Gemini / OpenAI / Groq / OpenRouter
 | ClickHouse + MinIO + Redis + worker | ✅ Stack mais robusto que o previsto |
 | API key ativa (projeto `fabrica-4.0`) | ✅ |
 | Tracing configurado no app Dify | ✅ |
-| Tracing via LiteLLM (todos os clientes) | ✅ |
+| Tracing via LiteLLM (todos os clientes) | ✅ Confirmado com traces reais em 2026-03-28 |
 | Footprint real | ⚠️ ~800MB+ — maior que "300MB" da fundamentação |
+| Nota: tabelas em `default.traces` (não `langfuse.traces`) | ℹ️ Sem impacto funcional |
 
 ---
 
@@ -222,14 +224,14 @@ Anthropic / Gemini / OpenAI / Groq / OpenRouter
 
 1. ~~**Montar workspace no container n8n**~~ — ✅ `/workspace` montado em `docker-compose.yml`, bridges operam no repo do host
 2. ~~**Conectar Dify → n8n**~~ — ✅ Tool `mcp-bridges` inserido em `tool_api_providers` (OpenAPI spec com Terminal + Git)
-3. **RAG no Dify** — criar base de conhecimento com documentação técnica e padrões da fábrica
+3. ~~**RAG no Dify**~~ — ✅ Knowledge base ativa (4 docs, economy mode, keyword search)
 4. **Implementar pipeline n8n** — workflow completo: Intake aprovado → Supabase → código → deploy
 5. ~~**Exportar configs Dify para GitOps**~~ — ✅ System prompt em `dify/prompts/`; model settings via DB
 6. **Primeiro projeto real** — passar pelo pipeline completo (Briefing → Deploy)
 
 ---
 
-## Infraestrutura Ativa (2026-03-27)
+## Infraestrutura Ativa (2026-03-28)
 
 ```
 Vaio (100.97.151.92) — 18 containers, ~4.1GB RAM usado
