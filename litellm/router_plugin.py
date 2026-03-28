@@ -1,13 +1,13 @@
 """
 router_plugin.py — Roteamento Semântico via System Tags (ADR-015)
 
-Cada app declara sua intenção via tag no system prompt:
-  [TASK:CODE]   -> qwen3-32b (Groq) — bash, git, docker, programação
-  [TASK:REASON] -> gemini-2.5-pro   — análise arquitetural, decisões complexas
-  [TASK:FAST]   -> gemini-2.5-flash — lookup rápido, respostas curtas
+Intercepta chamadas para fabrica-default e roteia pelo modelo ideal:
+  [TASK:CODE]   -> qwen3-32b       — bash, git, docker, código
+  [TASK:REASON] -> gemini-31-pro   — análise, decisões, arquitetura
+  [TASK:FAST]   -> gemini-31-lite  — lookup rápido, respostas curtas
 
-Apps sem tag recebem fabrica-default (usage-based routing existente).
-O override só acontece quando o model requisitado é 'fabrica-default'.
+Sem tag: mantém fabrica-default (pool Groq + Gemini 3 Flash, usage-based routing).
+Override só ocorre em chamadas para fabrica-default — modelos diretos não são afetados.
 """
 
 from litellm.integrations.custom_logger import CustomLogger
@@ -15,8 +15,8 @@ import litellm
 
 TASK_MODEL_MAP = {
     "[TASK:CODE]":   "qwen3-32b",
-    "[TASK:REASON]": "gemini-2.5-pro",
-    "[TASK:FAST]":   "gemini-2.5-flash",
+    "[TASK:REASON]": "gemini-31-pro",
+    "[TASK:FAST]":   "gemini-31-lite",
 }
 
 
@@ -24,7 +24,7 @@ class RouterPlugin(CustomLogger):
     async def async_pre_call_hook(self, user_api_key_dict, cache, data, call_type):
         original_model = data.get("model", "")
 
-        # Only intercept fabrica-default calls — direct model calls are left alone
+        # Only intercept fabrica-default — direct model calls unchanged
         if original_model != "fabrica-default":
             return data
 
@@ -36,7 +36,7 @@ class RouterPlugin(CustomLogger):
                 system_content = msg.get("content", "")
                 break
 
-        # Match tag -> model
+        # Match tag -> model pool
         for tag, model in TASK_MODEL_MAP.items():
             if tag in system_content:
                 data["model"] = model
@@ -45,9 +45,9 @@ class RouterPlugin(CustomLogger):
                 )
                 return data
 
-        # No tag found — keep fabrica-default
         return data
 
-# Module-level instance — LiteLLM's get_instance_fn returns the attribute,
-# so we export an instance (not the class) to get proper method binding.
+
+# Module-level instance — get_instance_fn returns the attribute directly,
+# so exporting an instance (not the class) ensures proper method binding.
 router_plugin = RouterPlugin()

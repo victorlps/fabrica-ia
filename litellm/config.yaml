@@ -1,28 +1,150 @@
 # LiteLLM Config — Fábrica 4.0
-# Routing Strategy: usage-based — roteia para o provider com mais quota disponível.
-# fabrica-default = pool de todos os providers free/pagos com prioridade por TPM.
+# Routing: usage-based-routing + semantic tags via router_plugin.py (ADR-015)
+#
+# Semantic routing (interceptado pelo hook):
+#   [TASK:REASON] → gemini-31-pro   (análise, decisões arquiteturais)
+#   [TASK:CODE]   → qwen3-32b       (bash, git, docker, programação)
+#   [TASK:FAST]   → gemini-31-lite  (lookup rápido, respostas curtas)
+#   sem tag       → fabrica-default (pool balanceado Groq + Gemini 3 Flash)
 
 router_settings:
-  routing_strategy: usage-based-routing  # seleciona modelo com maior quota restante
+  routing_strategy: usage-based-routing
   num_retries: 2
 
 model_list:
 
-  # ─── Gemini (2 contas independentes — quota separada por projeto Google) ───
+  # ═══════════════════════════════════════════════════════════════════════
+  # POOLS SEMÂNTICOS — usados pelo router_plugin (ADR-015)
+  # ═══════════════════════════════════════════════════════════════════════
 
-  - model_name: gemini-2.5-flash
+  # [TASK:REASON] — Gemini 3.1 Pro Preview ×2 contas
+  - model_name: gemini-31-pro
     litellm_params:
-      model: gemini/gemini-2.5-flash
+      model: gemini/gemini-3.1-pro-preview
       api_key: os.environ/GOOGLE_AI_API_KEY
-    tpm: 1000000
+    tpm: 100000
+    rpm: 5
+
+  - model_name: gemini-31-pro
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GOOGLE_API_KEY
+    tpm: 100000
+    rpm: 5
+
+  # [TASK:FAST] — Gemini 3.1 Flash Lite Preview ×2 contas
+  - model_name: gemini-31-lite
+    litellm_params:
+      model: gemini/gemini-3.1-flash-lite-preview
+      api_key: os.environ/GOOGLE_AI_API_KEY
+    tpm: 500000
+    rpm: 30
+
+  - model_name: gemini-31-lite
+    litellm_params:
+      model: gemini/gemini-3.1-flash-lite-preview
+      api_key: os.environ/GOOGLE_API_KEY
+    tpm: 500000
+    rpm: 30
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # POOL PADRÃO — fabrica-default (sem tag no system prompt)
+  # Groq primeiro (sem cota diária), Gemini 3 Flash como complemento
+  # ═══════════════════════════════════════════════════════════════════════
+
+  - model_name: fabrica-default
+    litellm_params:
+      model: groq/qwen/qwen3-32b
+      api_key: os.environ/GROQ_API_KEY
+    tpm: 6000
+    rpm: 30
+
+  - model_name: fabrica-default
+    litellm_params:
+      model: groq/moonshotai/kimi-k2-instruct
+      api_key: os.environ/GROQ_API_KEY
+    tpm: 6000
+    rpm: 30
+
+  - model_name: fabrica-default
+    litellm_params:
+      model: gemini/gemini-3-flash-preview
+      api_key: os.environ/GOOGLE_AI_API_KEY
+    tpm: 250000
+    rpm: 10
+
+  - model_name: fabrica-default
+    litellm_params:
+      model: gemini/gemini-3-flash-preview
+      api_key: os.environ/GOOGLE_API_KEY
+    tpm: 250000
+    rpm: 10
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # MODELOS NOMEADOS — acesso direto por nome
+  # ═══════════════════════════════════════════════════════════════════════
+
+  # ─── Gemini 3.1 (geração mais recente) ────────────────────────────────
+
+  - model_name: gemini-3.1-pro-preview
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GOOGLE_AI_API_KEY
+    tpm: 100000
+    rpm: 5
+
+  - model_name: gemini-3.1-pro-preview
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GOOGLE_API_KEY
+    tpm: 100000
+    rpm: 5
+
+  - model_name: gemini-3.1-flash-lite-preview
+    litellm_params:
+      model: gemini/gemini-3.1-flash-lite-preview
+      api_key: os.environ/GOOGLE_AI_API_KEY
+    tpm: 500000
+    rpm: 30
+
+  - model_name: gemini-3.1-flash-lite-preview
+    litellm_params:
+      model: gemini/gemini-3.1-flash-lite-preview
+      api_key: os.environ/GOOGLE_API_KEY
+    tpm: 500000
+    rpm: 30
+
+  # ─── Gemini 3 ─────────────────────────────────────────────────────────
+
+  - model_name: gemini-3-pro-preview
+    litellm_params:
+      model: gemini/gemini-3-pro-preview
+      api_key: os.environ/GOOGLE_AI_API_KEY
+    tpm: 100000
+    rpm: 5
+
+  - model_name: gemini-3-pro-preview
+    litellm_params:
+      model: gemini/gemini-3-pro-preview
+      api_key: os.environ/GOOGLE_API_KEY
+    tpm: 100000
+    rpm: 5
+
+  - model_name: gemini-3-flash-preview
+    litellm_params:
+      model: gemini/gemini-3-flash-preview
+      api_key: os.environ/GOOGLE_AI_API_KEY
+    tpm: 250000
     rpm: 15
 
-  - model_name: gemini-2.5-flash
+  - model_name: gemini-3-flash-preview
     litellm_params:
-      model: gemini/gemini-2.5-flash
+      model: gemini/gemini-3-flash-preview
       api_key: os.environ/GOOGLE_API_KEY
-    tpm: 1000000
+    tpm: 250000
     rpm: 15
+
+  # ─── Gemini 2.5 (estáveis) ────────────────────────────────────────────
 
   - model_name: gemini-2.5-pro
     litellm_params:
@@ -38,21 +160,68 @@ model_list:
     tpm: 1000000
     rpm: 5
 
-  # ─── Anthropic (sem créditos no momento — ADR-009b) ───
-
-  - model_name: claude-sonnet
+  - model_name: gemini-2.5-flash
     litellm_params:
-      model: anthropic/claude-sonnet-4-6
-      api_key: os.environ/ANTHROPIC_API_KEY
+      model: gemini/gemini-2.5-flash
+      api_key: os.environ/GOOGLE_AI_API_KEY
+    tpm: 1000000
+    rpm: 10
 
-  # ─── OpenAI ───
-
-  - model_name: gpt-4o
+  - model_name: gemini-2.5-flash
     litellm_params:
-      model: openai/gpt-4o
-      api_key: os.environ/OPENAI_API_KEY
+      model: gemini/gemini-2.5-flash
+      api_key: os.environ/GOOGLE_API_KEY
+    tpm: 1000000
+    rpm: 10
 
-  # ─── Groq (free tier — alta velocidade, sem custo) ───
+  - model_name: gemini-2.5-flash-lite
+    litellm_params:
+      model: gemini/gemini-2.5-flash-lite
+      api_key: os.environ/GOOGLE_AI_API_KEY
+    tpm: 1000000
+    rpm: 30
+
+  - model_name: gemini-2.5-flash-lite
+    litellm_params:
+      model: gemini/gemini-2.5-flash-lite
+      api_key: os.environ/GOOGLE_API_KEY
+    tpm: 1000000
+    rpm: 30
+
+  # ─── Gemini 2.0 ───────────────────────────────────────────────────────
+
+  - model_name: gemini-2.0-flash
+    litellm_params:
+      model: gemini/gemini-2.0-flash
+      api_key: os.environ/GOOGLE_AI_API_KEY
+    tpm: 1000000
+    rpm: 15
+
+  - model_name: gemini-2.0-flash
+    litellm_params:
+      model: gemini/gemini-2.0-flash
+      api_key: os.environ/GOOGLE_API_KEY
+    tpm: 1000000
+    rpm: 15
+
+  # ─── Aliases latest ─────────────────────────────────────────────────
+
+  - model_name: gemini-pro-latest
+    litellm_params:
+      model: gemini/gemini-pro-latest
+      api_key: os.environ/GOOGLE_AI_API_KEY
+
+  - model_name: gemini-flash-latest
+    litellm_params:
+      model: gemini/gemini-flash-latest
+      api_key: os.environ/GOOGLE_AI_API_KEY
+
+  - model_name: gemini-flash-lite-latest
+    litellm_params:
+      model: gemini/gemini-flash-lite-latest
+      api_key: os.environ/GOOGLE_AI_API_KEY
+
+  # ─── Groq (free tier, alta velocidade) ────────────────────────────────
 
   - model_name: qwen3-32b
     litellm_params:
@@ -68,7 +237,21 @@ model_list:
     tpm: 6000
     rpm: 30
 
-  # ─── OpenRouter (fallback pago gerenciado) ───
+  # ─── Anthropic ────────────────────────────────────────────────────────
+
+  - model_name: claude-sonnet
+    litellm_params:
+      model: anthropic/claude-sonnet-4-6
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  # ─── OpenAI ───────────────────────────────────────────────────────────
+
+  - model_name: gpt-4o
+    litellm_params:
+      model: openai/gpt-4o
+      api_key: os.environ/OPENAI_API_KEY
+
+  # ─── OpenRouter (fallback pago) ───────────────────────────────────────
 
   - model_name: claude-sonnet-or
     litellm_params:
@@ -80,49 +263,24 @@ model_list:
       model: openrouter/openai/gpt-4o
       api_key: os.environ/OPENROUTER_API_KEY
 
-  # ─── fabrica-default ────────────────────────────────────────────────────────
-  # Pool de providers. usage-based-routing escolhe o com maior quota disponível.
-  # Ordem de preferência implícita: Gemini (alto TPM) > Groq (baixo TPM).
-  # Se todos esgotarem → fallback para OpenRouter (pago, sem limite prático).
-
-  # Groq primeiro no pool (Gemini tem quota diaria de 20 req/dia no free tier)
-  - model_name: fabrica-default
-    litellm_params:
-      model: groq/qwen/qwen3-32b
-      api_key: os.environ/GROQ_API_KEY
-    tpm: 6000
-    rpm: 30
-
-  - model_name: fabrica-default
-    litellm_params:
-      model: groq/moonshotai/kimi-k2-instruct
-      api_key: os.environ/GROQ_API_KEY
-    tpm: 6000
-    rpm: 30
-
-  # Gemini com TPM reduzido para nao dominar o usage-based routing
-  - model_name: fabrica-default
-    litellm_params:
-      model: gemini/gemini-2.5-flash
-      api_key: os.environ/GOOGLE_API_KEY
-    tpm: 6000
-    rpm: 5
-
-  - model_name: fabrica-default
-    litellm_params:
-      model: gemini/gemini-2.5-flash
-      api_key: os.environ/GOOGLE_AI_API_KEY
-    tpm: 6000
-    rpm: 5
-
 litellm_settings:
-  callbacks: ["router_plugin.router_plugin"]
+  callbacks: [router_plugin.router_plugin]
   fallbacks:
-    - {fabrica-default:   [kimi-k2, qwen3-32b, claude-sonnet-or, gpt-4o-or]}
-    - {gemini-2.5-pro:    [gemini-2.5-flash, kimi-k2]}
-    - {gemini-2.5-flash:  [kimi-k2, claude-sonnet-or]}
-    - {claude-sonnet:     [gemini-2.5-flash, kimi-k2, claude-sonnet-or]}
-    - {gpt-4o:            [gemini-2.5-flash, kimi-k2, gpt-4o-or]}
+    # Pool padrão: se Groq+Gemini3Flash esgotarem → Gemini 2.5 Flash → OpenRouter
+    - {fabrica-default:       [gemini-2.5-flash, kimi-k2, qwen3-32b, claude-sonnet-or]}
+    # Reasoning: se 3.1 Pro esgotar → 3 Pro → 2.5 Pro → Flash como último recurso
+    - {gemini-31-pro:         [gemini-3-pro-preview, gemini-2.5-pro, gemini-3-flash-preview]}
+    # Fast: se 3.1 Lite esgotar → 2.5 Lite → 2.5 Flash → Groq
+    - {gemini-31-lite:        [gemini-2.5-flash-lite, gemini-2.5-flash, qwen3-32b]}
+    # Nomeados individuais
+    - {gemini-3.1-pro-preview: [gemini-3-pro-preview, gemini-2.5-pro]}
+    - {gemini-3-pro-preview:   [gemini-2.5-pro, gemini-3-flash-preview]}
+    - {gemini-2.5-pro:         [gemini-3-flash-preview, kimi-k2]}
+    - {gemini-3-flash-preview: [gemini-2.5-flash, kimi-k2]}
+    - {gemini-2.5-flash:       [qwen3-32b, kimi-k2, claude-sonnet-or]}
+    - {gemini-2.5-flash-lite:  [gemini-2.5-flash, qwen3-32b]}
+    - {claude-sonnet:          [gemini-31-pro, gemini-2.5-pro, claude-sonnet-or]}
+    - {gpt-4o:                 [gemini-2.5-flash, kimi-k2, gpt-4o-or]}
   num_retries: 2
   request_timeout: 60
   success_callback: [langfuse]
