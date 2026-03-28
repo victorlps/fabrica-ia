@@ -73,7 +73,7 @@ services:
       - ./litellm/router_plugin.py:/app/router_plugin.py
     env_file:
       - .env
-    command: --config /app/config.yaml --port 4000
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
     restart: unless-stopped
 
 volumes:

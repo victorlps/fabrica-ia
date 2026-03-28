@@ -30,22 +30,24 @@ Pausar apenas para: `docker compose down -v`, `git push/merge/rebase`, `DROP TAB
 - **Sem modelos locais** — Ollama removido (ver ADR-009)
 - **Supabase Cloud** para backends de produtos (nunca self-hosted no Vaio)
 - Langfuse traces em `default.traces` no ClickHouse (não no DB `langfuse` — sem impacto funcional)
+- **claude-proxy** (Pop!OS:8282) — assinatura Claude Code exposta como OpenAI-compatible (ADR-016)
+- **n8n classifier** — routing decidido por workflow n8n visual, não em Python (ADR-017)
 
-**Roteamento semântico (ADR-015) — tags no system prompt:**
+**Roteamento semântico (ADR-015/017) — tags no system prompt → n8n classifica:**
 
-| Tag | Pool | Modelo real |
+| Tag | Modelo | Uso |
 |---|---|---|
 | `[TASK:CODE]` | `qwen3-32b` | Groq — bash, git, docker |
-| `[TASK:REASON]` | `gemini-31-pro` | Gemini 3.1 Pro Preview ×2 contas |
-| `[TASK:FAST]` | `gemini-31-lite` | Gemini 3.1 Flash Lite Preview ×2 contas |
-| sem tag | `fabrica-default` | Groq + Gemini 3 Flash Preview (usage-based) |
+| `[TASK:REASON]` | `claude-code-opus` | Claude Opus 4.6 via assinatura |
+| `[TASK:FAST]` | `gemini-31-lite` | Gemini 3.1 Flash Lite ×2 contas |
+| sem tag | `fabrica-default` | Groq + Gemini 3 Flash (usage-based) |
 
-**20 modelos disponíveis:**
+**23 modelos disponíveis:**
 
 | Modelo | Provider | Tier |
 |---|---|---|
 | `fabrica-default` | Pool: Groq ×2 + Gemini 3 Flash ×2 | padrão |
-| `gemini-31-pro` | Gemini 3.1 Pro Preview ×2 | pool [TASK:REASON] |
+| `gemini-31-pro` | Gemini 3.1 Pro Preview ×2 | pool (fallback [TASK:REASON]) |
 | `gemini-31-lite` | Gemini 3.1 Flash Lite Preview ×2 | pool [TASK:FAST] |
 | `gemini-3.1-pro-preview` | Google ×2 contas | mais capaz |
 | `gemini-3.1-flash-lite-preview` | Google ×2 contas | mais rápido/barato |
@@ -58,6 +60,9 @@ Pausar apenas para: `docker compose down -v`, `git push/merge/rebase`, `DROP TAB
 | `gemini-pro-latest` / `gemini-flash-latest` / `gemini-flash-lite-latest` | Google | aliases |
 | `qwen3-32b` | Groq | free tier, rápido |
 | `kimi-k2` | Groq | free tier, rápido |
+| `claude-code-opus` | claude-proxy Pop!OS:8282 | **Opus 4.6 via assinatura** |
+| `claude-code-sonnet` | claude-proxy Pop!OS:8282 | Sonnet 4.6 via assinatura |
+| `claude-code-haiku` | claude-proxy Pop!OS:8282 | Haiku 4.5 via assinatura |
 | `claude-sonnet` | Anthropic direto | sem créditos no momento |
 | `gpt-4o` | OpenAI direto | verificar se ativo |
 | `claude-sonnet-or` / `gpt-4o-or` | OpenRouter | pago, fallback |

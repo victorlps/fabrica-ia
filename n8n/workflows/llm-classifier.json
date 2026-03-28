@@ -1,0 +1,216 @@
+{
+  "updatedAt": "2026-03-28T07:48:49.407Z",
+  "createdAt": "2026-03-28T07:38:08.151Z",
+  "id": "RjnkiIOPAN6sg1Zv",
+  "name": "LLM Classifier",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "webhook-node",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "llm-classifier",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "a1b2c3d4-aaaa-bbbb-cccc-llmclassifier"
+    },
+    {
+      "id": "classify-node",
+      "name": "Classify",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const messages = items[0].json.messages || [];\nconst sys = (messages.find(function(m) { return m.role === 'system'; }) || {}).content || '';\nconst user = (messages.filter(function(m) { return m.role === 'user'; }).pop() || {}).content || '';\nconst text = (sys + ' ' + user).toLowerCase();\n\nif (sys.indexOf('[TASK:CODE]') !== -1)   return [{json: {model: 'qwen3-32b'}}];\nif (sys.indexOf('[TASK:REASON]') !== -1) return [{json: {model: 'claude-code-opus'}}];\nif (sys.indexOf('[TASK:FAST]') !== -1)   return [{json: {model: 'gemini-31-lite'}}];\n\nvar isCode   = ['docker','bash','git','script','comando','erro','log','container','deploy','kubectl','sed','grep','chmod'].some(function(k) { return text.indexOf(k) !== -1; });\nvar isReason = ['analise','explique','por que','decisao','arquitetura','estrategia','compare','avalie','recomende'].some(function(k) { return text.indexOf(k) !== -1; });\nvar isFast   = ['o que e','qual e','quando','liste','mostre','resuma','define'].some(function(k) { return text.indexOf(k) !== -1; });\n\nif (isCode)   return [{json: {model: 'qwen3-32b'}}];\nif (isReason) return [{json: {model: 'claude-code-opus'}}];\nif (isFast)   return [{json: {model: 'gemini-31-lite'}}];\n\nreturn [{json: {model: 'fabrica-default'}}];"
+      }
+    },
+    {
+      "id": "respond-node",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Classify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": null,
+  "versionId": "e2797889-ff9e-4e05-b45c-ad618d7270cb",
+  "activeVersionId": "a4f68d59-8267-4e49-b7d3-324c5f0d32d2",
+  "versionCounter": 17,
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-03-28T07:38:08.151Z",
+      "createdAt": "2026-03-28T07:38:08.151Z",
+      "role": "workflow:owner",
+      "workflowId": "RjnkiIOPAN6sg1Zv",
+      "projectId": "HSLzPoFHJ1etMrrb",
+      "project": {
+        "updatedAt": "2026-03-28T07:37:43.351Z",
+        "createdAt": "2026-03-23T00:44:39.532Z",
+        "id": "HSLzPoFHJ1etMrrb",
+        "name": "Victor Fabrica <victorlps@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "creatorId": "1f5a2bf1-a352-4f34-a5d5-279e48c7cfce"
+      }
+    }
+  ],
+  "tags": [],
+  "parentFolder": null,
+  "activeVersion": {
+    "updatedAt": "2026-03-28T07:38:08.151Z",
+    "createdAt": "2026-03-28T07:38:08.151Z",
+    "versionId": "a4f68d59-8267-4e49-b7d3-324c5f0d32d2",
+    "workflowId": "RjnkiIOPAN6sg1Zv",
+    "nodes": [
+      {
+        "id": "webhook-node",
+        "name": "Webhook",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          240,
+          300
+        ],
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "llm-classifier",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "webhookId": "a1b2c3d4-aaaa-bbbb-cccc-llmclassifier"
+      },
+      {
+        "id": "classify-node",
+        "name": "Classify",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 1,
+        "position": [
+          480,
+          300
+        ],
+        "parameters": {
+          "jsCode": "const messages = items[0].json.body.messages || [];\nconst sys = (messages.find(function(m) { return m.role === 'system'; }) || {}).content || '';\nconst user = (messages.filter(function(m) { return m.role === 'user'; }).pop() || {}).content || '';\nconst text = (sys + ' ' + user).toLowerCase();\n\nif (sys.indexOf('[TASK:CODE]') !== -1)   return [{json: {model: 'qwen3-32b'}}];\nif (sys.indexOf('[TASK:REASON]') !== -1) return [{json: {model: 'claude-code-opus'}}];\nif (sys.indexOf('[TASK:FAST]') !== -1)   return [{json: {model: 'gemini-31-lite'}}];\n\nvar isCode   = ['docker','bash','git','script','comando','erro','log','container','deploy','kubectl','sed','grep','chmod'].some(function(k) { return text.indexOf(k) !== -1; });\nvar isReason = ['analise','explique','por que','decisao','arquitetura','estrategia','compare','avalie','recomende'].some(function(k) { return text.indexOf(k) !== -1; });\nvar isFast   = ['o que e','qual e','quando','liste','mostre','resuma','define'].some(function(k) { return text.indexOf(k) !== -1; });\n\nif (isCode)   return [{json: {model: 'qwen3-32b'}}];\nif (isReason) return [{json: {model: 'claude-code-opus'}}];\nif (isFast)   return [{json: {model: 'gemini-31-lite'}}];\n\nreturn [{json: {model: 'fabrica-default'}}];"
+        }
+      },
+      {
+        "id": "respond-node",
+        "name": "Respond",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1,
+        "position": [
+          720,
+          300
+        ],
+        "parameters": {
+          "respondWith": "allIncomingItems",
+          "options": {}
+        }
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Classify",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Classify": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "authors": "Victor Fabrica",
+    "name": null,
+    "description": null,
+    "autosaved": false,
+    "workflowPublishHistory": [
+      {
+        "createdAt": "2026-03-28T07:38:29.716Z",
+        "id": 3,
+        "workflowId": "RjnkiIOPAN6sg1Zv",
+        "versionId": "a4f68d59-8267-4e49-b7d3-324c5f0d32d2",
+        "event": "activated",
+        "userId": "1f5a2bf1-a352-4f34-a5d5-279e48c7cfce"
+      }
+    ]
+  },
+  "scopes": [
+    "workflow:create",
+    "workflow:delete",
+    "workflow:execute",
+    "workflow:execute-chat",
+    "workflow:list",
+    "workflow:move",
+    "workflow:publish",
+    "workflow:read",
+    "workflow:share",
+    "workflow:unpublish",
+    "workflow:unshare",
+    "workflow:update",
+    "workflow:updateRedactionSetting"
+  ],
+  "checksum": "c82cdd3c7028a35663b339706d5d3ea39cb2a2b213c3ac03c6ecd30c42820c66"
+}

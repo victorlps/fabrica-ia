@@ -1,53 +1,39 @@
 """
-router_plugin.py — Roteamento Semântico via System Tags (ADR-015)
-
-Intercepta chamadas para fabrica-default e roteia pelo modelo ideal:
-  [TASK:CODE]   -> qwen3-32b       — bash, git, docker, código
-  [TASK:REASON] -> gemini-31-pro   — análise, decisões, arquitetura
-  [TASK:FAST]   -> gemini-31-lite  — lookup rápido, respostas curtas
-
-Sem tag: mantém fabrica-default (pool Groq + Gemini 3 Flash, usage-based routing).
-Override só ocorre em chamadas para fabrica-default — modelos diretos não são afetados.
+router_plugin.py — Hook fino: delega decisão de routing ao n8n (ADR-017)
 """
 
+import aiohttp
+import logging
 from litellm.integrations.custom_logger import CustomLogger
-import litellm
 
-TASK_MODEL_MAP = {
-    "[TASK:CODE]":   "qwen3-32b",
-    "[TASK:REASON]": "gemini-31-pro",
-    "[TASK:FAST]":   "gemini-31-lite",
-}
+logger = logging.getLogger(__name__)
+
+N8N_CLASSIFIER_URL = "http://fabrica-n8n:5678/webhook/llm-classifier"
 
 
 class RouterPlugin(CustomLogger):
     async def async_pre_call_hook(self, user_api_key_dict, cache, data, call_type):
-        original_model = data.get("model", "")
-
-        # Only intercept fabrica-default — direct model calls unchanged
-        if original_model != "fabrica-default":
+        if data.get("model") != "fabrica-default":
             return data
 
-        # Extract system message
-        messages = data.get("messages", [])
-        system_content = ""
-        for msg in messages:
-            if isinstance(msg, dict) and msg.get("role") == "system":
-                system_content = msg.get("content", "")
-                break
-
-        # Match tag -> model pool
-        for tag, model in TASK_MODEL_MAP.items():
-            if tag in system_content:
-                data["model"] = model
-                litellm.utils.print_verbose(
-                    f"[RouterPlugin] {tag} -> {model} (was: {original_model})"
-                )
-                return data
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.post(
+                    N8N_CLASSIFIER_URL,
+                    json={"messages": data.get("messages", [])},
+                    timeout=aiohttp.ClientTimeout(total=2.0),
+                ) as resp:
+                    result = await resp.json()
+                    # n8n responde com [{"model": "..."}] (lista) ou {"model": "..."}
+                    if isinstance(result, list) and result:
+                        result = result[0]
+                    model = result.get("model", "fabrica-default")
+                    if model and model != "fabrica-default":
+                        data["model"] = model
+        except Exception:
+            pass  # n8n offline ou erro: mantém fabrica-default
 
         return data
 
 
-# Module-level instance — get_instance_fn returns the attribute directly,
-# so exporting an instance (not the class) ensures proper method binding.
 router_plugin = RouterPlugin()
