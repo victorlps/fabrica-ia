@@ -34,7 +34,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "const messages = items[0].json.messages || [];\nconst sys = (messages.find(function(m) { return m.role === 'system'; }) || {}).content || '';\nconst user = (messages.filter(function(m) { return m.role === 'user'; }).pop() || {}).content || '';\nconst text = (sys + ' ' + user).toLowerCase();\n\nif (sys.indexOf('[TASK:CODE]') !== -1)   return [{json: {model: 'qwen3-32b'}}];\nif (sys.indexOf('[TASK:REASON]') !== -1) return [{json: {model: 'claude-code-opus'}}];\nif (sys.indexOf('[TASK:FAST]') !== -1)   return [{json: {model: 'gemini-31-lite'}}];\n\nvar isCode   = ['docker','bash','git','script','comando','erro','log','container','deploy','kubectl','sed','grep','chmod'].some(function(k) { return text.indexOf(k) !== -1; });\nvar isReason = ['analise','explique','por que','decisao','arquitetura','estrategia','compare','avalie','recomende'].some(function(k) { return text.indexOf(k) !== -1; });\nvar isFast   = ['o que e','qual e','quando','liste','mostre','resuma','define'].some(function(k) { return text.indexOf(k) !== -1; });\n\nif (isCode)   return [{json: {model: 'qwen3-32b'}}];\nif (isReason) return [{json: {model: 'claude-code-opus'}}];\nif (isFast)   return [{json: {model: 'gemini-31-lite'}}];\n\nreturn [{json: {model: 'fabrica-default'}}];"
+        "jsCode": "const messages = items[0].json.body.messages || [];\nconst sys = (messages.find(function(m) { return m.role === 'system'; }) || {}).content || '';\nconst user = (messages.filter(function(m) { return m.role === 'user'; }).pop() || {}).content || '';\nconst text = (sys + ' ' + user).toLowerCase();\n\n// 1. Tags expl\u00edcitas no system prompt (\u00fanico caminho para claude-code-opus)\nif (sys.indexOf('[TASK:CODE]') !== -1)   return [{json: {model: 'kimi-k2'}}];\nif (sys.indexOf('[TASK:REASON]') !== -1) return [{json: {model: 'claude-code-opus'}}];\nif (sys.indexOf('[TASK:FAST]') !== -1)   return [{json: {model: 'gemini-31-lite'}}];\n\n// 2. Keyword routing \u2014 apenas para kimi-k2 e gemini-31-lite (sem claude-code-opus)\nvar isCode = ['docker','bash','git','script','comando','erro','log','container','deploy','kubectl'].some(function(k) { return text.indexOf(k) !== -1; });\nvar isFast = ['o que e','qual e','quando','liste','mostre','resuma'].some(function(k) { return text.indexOf(k) !== -1; });\n\nif (isCode) return [{json: {model: 'kimi-k2'}}];\nif (isFast) return [{json: {model: 'gemini-31-lite'}}];\n\n// 3. Default: pool com usage-based routing\nreturn [{json: {model: 'fabrica-default'}}];"
       }
     },
     {
@@ -84,7 +84,7 @@
   "pinData": null,
   "versionId": "e2797889-ff9e-4e05-b45c-ad618d7270cb",
   "activeVersionId": "a4f68d59-8267-4e49-b7d3-324c5f0d32d2",
-  "versionCounter": 17,
+  "versionCounter": 21,
   "triggerCount": 1,
   "shared": [
     {
@@ -140,7 +140,7 @@
           300
         ],
         "parameters": {
-          "jsCode": "const messages = items[0].json.body.messages || [];\nconst sys = (messages.find(function(m) { return m.role === 'system'; }) || {}).content || '';\nconst user = (messages.filter(function(m) { return m.role === 'user'; }).pop() || {}).content || '';\nconst text = (sys + ' ' + user).toLowerCase();\n\nif (sys.indexOf('[TASK:CODE]') !== -1)   return [{json: {model: 'qwen3-32b'}}];\nif (sys.indexOf('[TASK:REASON]') !== -1) return [{json: {model: 'claude-code-opus'}}];\nif (sys.indexOf('[TASK:FAST]') !== -1)   return [{json: {model: 'gemini-31-lite'}}];\n\nvar isCode   = ['docker','bash','git','script','comando','erro','log','container','deploy','kubectl','sed','grep','chmod'].some(function(k) { return text.indexOf(k) !== -1; });\nvar isReason = ['analise','explique','por que','decisao','arquitetura','estrategia','compare','avalie','recomende'].some(function(k) { return text.indexOf(k) !== -1; });\nvar isFast   = ['o que e','qual e','quando','liste','mostre','resuma','define'].some(function(k) { return text.indexOf(k) !== -1; });\n\nif (isCode)   return [{json: {model: 'qwen3-32b'}}];\nif (isReason) return [{json: {model: 'claude-code-opus'}}];\nif (isFast)   return [{json: {model: 'gemini-31-lite'}}];\n\nreturn [{json: {model: 'fabrica-default'}}];"
+          "jsCode": "const messages = items[0].json.body.messages || [];\nconst sys = (messages.find(function(m) { return m.role === 'system'; }) || {}).content || '';\nconst user = (messages.filter(function(m) { return m.role === 'user'; }).pop() || {}).content || '';\nconst text = (sys + ' ' + user).toLowerCase();\n\n// 1. Tags expl\u00edcitas no system prompt (\u00fanico caminho para claude-code-opus)\nif (sys.indexOf('[TASK:CODE]') !== -1)   return [{json: {model: 'kimi-k2'}}];\nif (sys.indexOf('[TASK:REASON]') !== -1) return [{json: {model: 'claude-code-opus'}}];\nif (sys.indexOf('[TASK:FAST]') !== -1)   return [{json: {model: 'gemini-31-lite'}}];\n\n// 2. Keyword routing \u2014 apenas para kimi-k2 e gemini-31-lite (sem claude-code-opus)\nvar isCode = ['docker','bash','git','script','comando','erro','log','container','deploy','kubectl'].some(function(k) { return text.indexOf(k) !== -1; });\nvar isFast = ['o que e','qual e','quando','liste','mostre','resuma'].some(function(k) { return text.indexOf(k) !== -1; });\n\nif (isCode) return [{json: {model: 'kimi-k2'}}];\nif (isFast) return [{json: {model: 'gemini-31-lite'}}];\n\n// 3. Default: pool com usage-based routing\nreturn [{json: {model: 'fabrica-default'}}];"
         }
       },
       {
@@ -212,5 +212,5 @@
     "workflow:update",
     "workflow:updateRedactionSetting"
   ],
-  "checksum": "c82cdd3c7028a35663b339706d5d3ea39cb2a2b213c3ac03c6ecd30c42820c66"
+  "checksum": "ac2c8dac35cce8ac998c3a1771a62547536d690abe0ad4c38d44ecf03d237315"
 }

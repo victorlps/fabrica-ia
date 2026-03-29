@@ -54,13 +54,6 @@ model_list:
 
   - model_name: fabrica-default
     litellm_params:
-      model: groq/qwen/qwen3-32b
-      api_key: os.environ/GROQ_API_KEY
-    tpm: 6000
-    rpm: 30
-
-  - model_name: fabrica-default
-    litellm_params:
       model: groq/moonshotai/kimi-k2-instruct
       api_key: os.environ/GROQ_API_KEY
     tpm: 6000
@@ -306,7 +299,7 @@ litellm_settings:
     - {claude-sonnet:          [gemini-31-pro, gemini-2.5-pro, claude-sonnet-or]}
     - {gpt-4o:                 [gemini-2.5-flash, kimi-k2, gpt-4o-or]}
   num_retries: 2
-  request_timeout: 60
+  request_timeout: 120
   success_callback: [langfuse]
   failure_callback: [langfuse]
 
