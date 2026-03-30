@@ -6,7 +6,7 @@ services:
     ports:
       - "0.0.0.0:3001:3000"
     environment:
-      DATABASE_URL: postgresql://fabrica:${POSTGRES_PASSWORD}@100.97.151.92:5432/langfuse
+      DATABASE_URL: postgresql://fabrica:${POSTGRES_PASSWORD}@fabrica-postgres:5432/langfuse
       NEXTAUTH_URL: http://100.97.151.92:3001
       NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET}
       SALT: ${LANGFUSE_SALT}
@@ -44,12 +44,16 @@ services:
       - "langfuse-events.langfuse-minio:172.21.0.4"
       - "langfuse-media.langfuse-minio:172.21.0.4"
 
+    networks:
+      - default
+      - fabrica-net
+
   langfuse-worker:
     image: langfuse/langfuse-worker:3
     container_name: langfuse-worker
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://fabrica:${POSTGRES_PASSWORD}@100.97.151.92:5432/langfuse
+      DATABASE_URL: postgresql://fabrica:${POSTGRES_PASSWORD}@fabrica-postgres:5432/langfuse
       NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET}
       SALT: ${LANGFUSE_SALT}
       ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY}
@@ -66,6 +70,11 @@ services:
       LANGFUSE_S3_ACCESS_KEY_ID: langfuse
       LANGFUSE_S3_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD}
       LANGFUSE_S3_FORCE_PATH_STYLE: "true"
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: langfuse
+      AWS_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD}
+      AWS_ENDPOINT_URL_S3: http://langfuse-minio:9000
       TELEMETRY_ENABLED: "false"
     depends_on:
       langfuse-clickhouse:
@@ -75,6 +84,13 @@ services:
       langfuse-minio:
         condition: service_healthy
     mem_limit: 512m
+    extra_hosts:
+      - "langfuse-events.langfuse-minio:172.21.0.4"
+      - "langfuse-media.langfuse-minio:172.21.0.4"
+
+    networks:
+      - default
+      - fabrica-net
 
   langfuse-clickhouse:
     image: clickhouse/clickhouse-server:25.1-alpine
@@ -93,7 +109,7 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
-    mem_limit: 1g
+    mem_limit: 2g
 
   langfuse-redis:
     image: redis:7.2-alpine
@@ -150,3 +166,7 @@ volumes:
     name: langfuse_redis_data
   langfuse_minio_data:
     name: langfuse_minio_data
+
+networks:
+  fabrica-net:
+    external: true

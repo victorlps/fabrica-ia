@@ -19,6 +19,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+    networks:
+      - fabrica-net
 
   fabrica-n8n:
     build: ./docker/n8n
@@ -62,6 +64,8 @@ services:
     ports:
       - "0.0.0.0:5678:5678"
     mem_limit: 1g
+    networks:
+      - fabrica-net
 
   fabrica-litellm:
     image: ghcr.io/berriai/litellm:main-latest
@@ -75,9 +79,15 @@ services:
       - .env
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     restart: unless-stopped
+    networks:
+      - fabrica-net
 
 volumes:
   fabrica_pg_data:
     name: fabrica_pg_data
   fabrica_n8n_data:
     name: fabrica_n8n_data
+
+networks:
+  fabrica-net:
+    external: true
